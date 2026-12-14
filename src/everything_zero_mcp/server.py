@@ -2,14 +2,19 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
+import json
 import os
 import re
 import shlex
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+from . import __version__
 
 try:
     from mcp.server.mcpserver import MCPServer as _MCPServer
@@ -255,13 +260,104 @@ def everything_disk_summary(
 
 
 @mcp.tool()
+def everything_folder_tree(
+    path: str,
+    max_depth: int = 2,
+    max_entries: int = 120,
+) -> dict[str, Any]:
+    """Build a compact directory digest (file counts & total bytes per subfolder) from Everything's index with zero disk walks.
+
+    Args:
+        path: Root directory path to summarize (e.g. 'C:\\Projects\\my-app').
+        max_depth: Maximum folder depth relative to path (1-4).
+        max_entries: Maximum indexed entries to sample from Everything (10-500).
+    """
+    root_raw = (path or "").strip()
+    if not root_raw:
+        return {"ok": False, "error": "path is required"}
+    depth_cap = max(1, min(4, int(max_depth)))
+    sample_cap = max(10, min(500, int(max_entries)))
+
+    scan = everything_search(query="", path_filter=root_raw, sort="name", limit=sample_cap, files_only=True)
+    if not scan["ok"]:
+        return scan
+
+    norm_root = root_raw.replace("/", "\\").rstrip("\\")
+    prefix_lower = norm_root.lower() + "\\"
+    buckets: dict[str, dict[str, int]] = defaultdict(lambda: {"files": 0, "bytes": 0})
+    total_bytes = 0
+
+    for item in scan["results"]:
+        full = str(item.get("path") or "").replace("/", "\\")
+        size = item.get("size_bytes") or 0
+        total_bytes += size
+        if full.lower().startswith(prefix_lower):
+            rel = full[len(prefix_lower):]
+        else:
+            rel = Path(full).name
+        parts = [p for p in rel.split("\\") if p]
+        if len(parts) <= 1:
+            folder_key = "."
+        else:
+            folder_key = "/".join(parts[:-1][:depth_cap])
+        buckets[folder_key]["files"] += 1
+        buckets[folder_key]["bytes"] += size
+
+    folders = [
+        {"folder": k, "files": v["files"], "bytes": v["bytes"]}
+        for k, v in sorted(buckets.items(), key=lambda kv: (-kv[1]["bytes"], kv[0]))
+    ]
+    return {
+        "ok": True,
+        "root": norm_root,
+        "max_depth": depth_cap,
+        "sampled_files": len(scan["results"]),
+        "total_bytes": total_bytes,
+        "folders": folders,
+    }
+
+
+@mcp.tool()
 def everything_status() -> dict[str, Any]:
     """Inspect discovered Everything binaries, IPC readiness, and zero-resident idle auto-exit state."""
     return get_controller().status()
 
 
-def main() -> None:
-    mcp.run(transport=os.environ.get("MCP_TRANSPORT", "stdio"))
+def run_doctor() -> dict[str, Any]:
+    """Return non-interactive diagnostics for troubleshooting Everything CLI & IPC availability."""
+    st = get_controller().status()
+    ready = bool(st.get("es_exe")) and bool(st.get("ipc_ready") or st.get("everything_exe"))
+    return {
+        "ok": ready,
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "platform": sys.platform,
+        "status": st,
+        "advice": (
+            "Ready for millisecond zero-resident NTFS search."
+            if ready
+            else "Install Voidtools Everything + es.exe, or set EVERYTHING_ES_EXE and EVERYTHING_EXE environment variables."
+        ),
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(
+        prog="everything-zero-mcp",
+        description="Zero-resident Windows Everything MCP server",
+    )
+    parser.add_argument("--doctor", action="store_true", help="Print JSON diagnostics and exit")
+    parser.add_argument("--version", action="store_true", help="Print package version and exit")
+    parser.add_argument("--transport", default=os.environ.get("MCP_TRANSPORT", "stdio"))
+    args = parser.parse_args(argv)
+
+    if args.version:
+        print(f"everything-zero-mcp {__version__}")
+        return
+    if args.doctor:
+        print(json.dumps(run_doctor(), ensure_ascii=False, indent=2))
+        return
+    mcp.run(transport=args.transport)
 
 
 if __name__ == "__main__":

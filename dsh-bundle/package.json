@@ -1,6 +1,6 @@
 {
   "name": "dsh-everything-zero-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-resident Windows Everything MCP plugin bundle for DeepSeek Harness: millisecond NTFS file search, large-file & duplicate finder with 0 MB idle RAM.",
   "license": "MIT",
   "repository": {

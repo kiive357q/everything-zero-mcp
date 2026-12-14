@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "everything-zero-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "Zero-resident Windows Everything MCP server & DeepSeek Harness plugin: wakes Everything on demand for millisecond NTFS search and auto-exits when idle."
 readme = "README.md"
 license = { text = "MIT" }

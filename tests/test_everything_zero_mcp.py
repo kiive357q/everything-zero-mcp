@@ -176,3 +176,68 @@ def test_search_sanitizes_flag_injection_and_parses_tools(tmp_path: Path) -> Non
         assert st["ipc_ready"] is True
     finally:
         server.set_controller(None)
+
+
+def test_folder_tree_groups_subfolders_by_depth_and_bytes(tmp_path: Path) -> None:
+    es = tmp_path / "es.exe"
+    es.write_bytes(b"MZ")
+
+    sample_csv = (
+        '"C:\\Proj\\README.md",100,2026-12-14 09:00\r\n'
+        '"C:\\Proj\\src\\app.py",2000,2026-12-14 09:00\r\n'
+        '"C:\\Proj\\src\\core\\engine.py",5000,2026-12-14 09:00\r\n'
+        '"C:\\Proj\\src\\core\\deep\\util.py",3000,2026-12-14 09:00\r\n'
+        '"C:\\Proj\\docs\\guide.md",400,2026-12-14 09:00\r\n'
+    ).encode("utf-8")
+
+    ctrl = EverythingController(
+        es_exe=str(es),
+        everything_exe=None,
+        idle_exit_seconds=0.0,
+        ipc_probe=lambda: True,
+        runner=lambda cmd, **_kw: _cp(0, stdout=sample_csv),
+        sleep_fn=lambda _: None,
+    )
+    server.set_controller(ctrl)
+    try:
+        tree = server.everything_folder_tree(path="C:\\Proj", max_depth=2, max_entries=100)
+        assert tree["ok"] is True
+        assert tree["sampled_files"] == 5
+        assert tree["total_bytes"] == 10500
+        by_folder = {f["folder"]: f for f in tree["folders"]}
+        assert by_folder["."]["files"] == 1
+        assert by_folder["src/core"]["files"] == 2
+        assert by_folder["src/core"]["bytes"] == 8000
+        assert by_folder["docs"]["bytes"] == 400
+    finally:
+        server.set_controller(None)
+
+
+def test_folder_tree_rejects_empty_path() -> None:
+    res = server.everything_folder_tree(path="   ")
+    assert res["ok"] is False
+
+
+def test_cli_doctor_and_version_output_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    es = tmp_path / "es.exe"
+    es.write_bytes(b"MZ")
+    ctrl = EverythingController(
+        es_exe=str(es),
+        everything_exe=None,
+        idle_exit_seconds=0.0,
+        ipc_probe=lambda: True,
+        runner=lambda cmd, **_kw: _cp(0),
+        sleep_fn=lambda _: None,
+    )
+    server.set_controller(ctrl)
+    try:
+        server.main(["--version"])
+        ver_out = capsys.readouterr().out.strip()
+        assert ver_out.startswith("everything-zero-mcp 0.2.0")
+
+        server.main(["--doctor"])
+        doc_out = capsys.readouterr().out
+        assert '"ok": true' in doc_out
+        assert '"version": "0.2.0"' in doc_out
+    finally:
+        server.set_controller(None)
