@@ -1,0 +1,6 @@
+url: https://github.com/kiive357q/everything-zero-mcp
+name: kiive357q/everything-zero-mcp
+category: tools
+description:
+  en: Zero-resident Windows Everything MCP server and DSH bundle for millisecond NTFS file search with automatic idle shutdown.
+  zh: 零常驻 Windows Everything MCP 与 DSH 插件包，按需无窗唤醒毫秒搜全盘、空闲自动退出归零内存。

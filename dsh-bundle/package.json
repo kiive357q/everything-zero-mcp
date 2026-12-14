@@ -1,0 +1,23 @@
+{
+  "name": "dsh-everything-zero-mcp",
+  "version": "0.1.0",
+  "description": "Zero-resident Windows Everything MCP plugin bundle for DeepSeek Harness: millisecond NTFS file search, large-file & duplicate finder with 0 MB idle RAM.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kiive357q/everything-zero-mcp.git"
+  },
+  "engines": {
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.5 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "cordis.patch.yml",
+    "README.md"
+  ]
+}

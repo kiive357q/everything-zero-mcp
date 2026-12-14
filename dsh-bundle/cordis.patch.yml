@@ -1,0 +1,18 @@
+# DeepSeek Harness Bundle for everything-zero-mcp
+# Registers the zero-resident Windows Everything MCP server via native dsh-mcp-manager.
+# Requires: `pip install everything-zero-mcp` (or edit command to `uvx` with args `["everything-zero-mcp"]`).
+
+- id: mcp-manager
+  name: '@deepseek-ai/dsh-mcp-manager'
+  inject: [credentials]
+  config:
+    servers:
+      everything-zero:
+        transport: stdio
+        command: 'everything-zero-mcp'
+        args: []
+        env:
+          PYTHONIOENCODING: 'utf-8'
+          EVERYTHING_IDLE_EXIT_SECONDS: '90'
+        enabled: true
+        startupTimeoutMs: 30000
